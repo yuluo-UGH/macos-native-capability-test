@@ -154,12 +154,18 @@ c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.load_cert_chain(sys.argv[2], sys.
 s.socket = c.wrap_socket(s.socket, server_side=True); s.serve_forever()
 PY
 /usr/bin/python3 "$WORK/https_server.py" "$BACKEND" "$WORK/cert.pem" "$WORK/key.pem" >"$WORK/logs/https.log" 2>&1 & HTTPS_PID=$!
-"$ET_CORE" -c "$WORK/peer-b.toml" --no-tun true --disable-upnp true \
-  --rpc-portal "127.0.0.1:$P2_RPC" --port-forward "tcp://10.252.31.2:$OVERLAY_FORWARD/127.0.0.1:$BACKEND" \
-  >"$WORK/logs/easytier-b.log" 2>&1 & P2_PID=$!; ET_PIDS+=("$P2_PID")
 "$ET_CORE" -c "$WORK/peer-a.toml" --no-tun true --disable-upnp true \
   --rpc-portal "127.0.0.1:$P1_RPC" --port-forward "tcp://127.0.0.1:$LOCAL_FORWARD/10.252.31.2:$OVERLAY_FORWARD" \
   >"$WORK/logs/easytier-a.log" 2>&1 & P1_PID=$!; ET_PIDS+=("$P1_PID")
+for i in {1..30}; do
+  if nc -z 127.0.0.1 "$P1_TCP"; then break; fi
+  if ! kill -0 "$P1_PID" 2>/dev/null; then tail -n 100 "$WORK/logs/easytier-a.log" >&2; exit 4; fi
+  sleep 1
+done
+nc -z 127.0.0.1 "$P1_TCP" || { echo 'EASYTIER_FIRST_LISTENER_NOT_READY' >&2; exit 4; }
+"$ET_CORE" -c "$WORK/peer-b.toml" --no-tun true --disable-upnp true \
+  --rpc-portal "127.0.0.1:$P2_RPC" --port-forward "tcp://10.252.31.2:$OVERLAY_FORWARD/127.0.0.1:$BACKEND" \
+  >"$WORK/logs/easytier-b.log" 2>&1 & P2_PID=$!; ET_PIDS+=("$P2_PID")
 wait_peer() {
   local rpc="$1" wanted="$2" limit="${3:-60}" i
   local peer_output=''
