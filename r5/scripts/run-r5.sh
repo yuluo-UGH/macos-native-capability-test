@@ -282,8 +282,16 @@ for expected in 2 3; do
   done
 done
 [[ "$(cat "${STATE%.json}.starts")" -ge 3 ]]
-WORKER_PID="$(/usr/bin/python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["pid"])' "$STATE")"
-RSS_KIB="$(ps -o rss= -p "$WORKER_PID" | tr -d ' ')"
+WORKER_PID=''; RSS_KIB=''
+for i in {1..20}; do
+  WORKER_PID="$(/usr/bin/python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["pid"])' "$STATE" 2>/dev/null || true)"
+  if [[ -n "$WORKER_PID" ]] && kill -0 "$WORKER_PID" 2>/dev/null; then
+    RSS_KIB="$(ps -o rss= -p "$WORKER_PID" 2>/dev/null | tr -d ' ')"
+    [[ -n "$RSS_KIB" ]] && break
+  fi
+  sleep 1
+done
+[[ -n "$RSS_KIB" ]] || { echo 'LAUNCHAGENT_WORKER_RSS_SAMPLE_TIMEOUT' >&2; cat "$STATE" >&2 || true; exit 5; }
 echo "LAUNCHAGENT_CRASH_RECOVERY=PASS start_count=$(cat "${STATE%.json}.starts") worker_rss_kib=$RSS_KIB"
 if ! kill -9 "$WORKER_PID" 2>/dev/null; then
   echo "LAUNCHAGENT_WORKER_ALREADY_EXITED pid=$WORKER_PID; verifying budget exhaustion"
