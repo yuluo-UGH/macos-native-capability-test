@@ -189,9 +189,26 @@ wait_peer() {
 wait_peer "$P1_RPC" synthetic-b 60
 wait_peer "$P2_RPC" synthetic-a 60
 echo 'EASYTIER_P2P_ONLY_ENCRYPTED_PEERS=PASS no_tun=true disable_relay_data=true disable_upnp=true hole_punching=disabled'
-curl --fail --silent --show-error --connect-timeout 3 --max-time 8 --cacert "$WORK/cert.pem" --resolve "localhost:$LOCAL_FORWARD:127.0.0.1" \
-  "https://localhost:$LOCAL_FORWARD/health" | grep -q 'R5-SYNTHETIC-HTTPS-PASS'
-echo 'EASYTIER_LOOPBACK_PORT_FORWARD_HTTPS=PASS strict test CA validation'
+wait_https() {
+  local phase="$1" body='' i
+  for ((i=0; i<20; i++)); do
+    if body="$(curl --fail --silent --show-error --connect-timeout 2 --max-time 5 --cacert "$WORK/cert.pem" \
+      --resolve "localhost:$LOCAL_FORWARD:127.0.0.1" "https://localhost:$LOCAL_FORWARD/health" 2>/dev/null)" \
+      && grep -q 'R5-SYNTHETIC-HTTPS-PASS' <<<"$body"; then
+      echo "EASYTIER_LOOPBACK_PORT_FORWARD_HTTPS=PASS phase=$phase strict_test_CA=true attempts=$((i+1))"
+      return 0
+    fi
+    sleep 1
+  done
+  echo "EASYTIER_LOOPBACK_PORT_FORWARD_HTTPS=FAIL phase=$phase" >&2
+  for log in "$WORK/logs"/easytier-*.log "$WORK/logs/https.log"; do
+    [[ -f "$log" ]] || continue
+    echo "--- $log (last 80 lines) ---" >&2
+    tail -n 80 "$log" >&2 || true
+  done
+  return 1
+}
+wait_https initial
 
 kill -9 "$P2_PID"; wait "$P2_PID" 2>/dev/null || true
 if curl --fail --silent --connect-timeout 2 --max-time 3 --cacert "$WORK/cert.pem" --resolve "localhost:$LOCAL_FORWARD:127.0.0.1" \
@@ -202,8 +219,7 @@ fi
   --rpc-portal "127.0.0.1:$P2_RPC" --port-forward "tcp://127.0.0.1:$OVERLAY_FORWARD/127.0.0.1:$BACKEND" \
   >"$WORK/logs/easytier-b-restarted.log" 2>&1 & P2_PID=$!; ET_PIDS+=("$P2_PID")
 wait_peer "$P1_RPC" synthetic-b 60
-curl --fail --silent --show-error --connect-timeout 3 --max-time 8 --cacert "$WORK/cert.pem" --resolve "localhost:$LOCAL_FORWARD:127.0.0.1" \
-  "https://localhost:$LOCAL_FORWARD/health" | grep -q 'R5-SYNTHETIC-HTTPS-PASS'
+wait_https recovery
 echo 'EASYTIER_CRASH_RECOVERY=PASS peer process recreated and strict HTTPS restored'
 
 # Occupy a loopback TCP port, then verify EasyTier does not take ownership of it.
