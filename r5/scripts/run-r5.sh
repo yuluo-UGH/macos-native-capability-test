@@ -293,7 +293,7 @@ mv "$REPEAT_STAGE" "$INSTALL_ROOT/SyntheticCapabilityTest.app"
 echo 'known-good-r1' > "$INSTALL_ROOT/SyntheticCapabilityTest.app/Contents/Resources/version.marker"
 FAILED_STAGE="$INSTALL_ROOT/failed-update.stage"
 ditto "$APP" "$FAILED_STAGE"
-echo 'invalid-plist' > "$FAILED_STAGE/Contents/Info.plist"
+printf '<plist><dict><key>Broken</dict></plist>\n' > "$FAILED_STAGE/Contents/Info.plist"
 if plutil -lint -s "$FAILED_STAGE/Contents/Info.plist" >/dev/null 2>&1; then
   echo 'PACKAGE_UPDATE_FAILURE_INJECTION=FAIL invalid plist passed validation' >&2; exit 7
 fi
