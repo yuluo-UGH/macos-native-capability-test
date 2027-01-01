@@ -272,7 +272,9 @@ if launchctl bootstrap "$AGENT_DOMAIN" "$PLIST" >/dev/null 2>&1; then echo 'LAUN
 echo 'LAUNCHAGENT_INSTALL_BOOTSTRAP_STATUS_DUPLICATE_GUARD=PASS'
 for expected in 2 3; do
   WORKER_PID="$(/usr/bin/python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["pid"])' "$STATE")"
-  kill -9 "$WORKER_PID"
+  if ! kill -9 "$WORKER_PID" 2>/dev/null; then
+    echo "LAUNCHAGENT_WORKER_ALREADY_EXITED pid=$WORKER_PID; verifying restart counter"
+  fi
   for i in {1..20}; do
     starts="$(cat "${STATE%.json}.starts" 2>/dev/null || echo 0)"
     if [[ "$starts" -ge "$expected" ]] && [[ -s "$STATE" ]]; then break; fi
@@ -283,7 +285,9 @@ done
 WORKER_PID="$(/usr/bin/python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["pid"])' "$STATE")"
 RSS_KIB="$(ps -o rss= -p "$WORKER_PID" | tr -d ' ')"
 echo "LAUNCHAGENT_CRASH_RECOVERY=PASS start_count=$(cat "${STATE%.json}.starts") worker_rss_kib=$RSS_KIB"
-kill -9 "$WORKER_PID"
+if ! kill -9 "$WORKER_PID" 2>/dev/null; then
+  echo "LAUNCHAGENT_WORKER_ALREADY_EXITED pid=$WORKER_PID; verifying budget exhaustion"
+fi
 for i in {1..20}; do [[ "$(cat "${STATE%.json}.starts" 2>/dev/null || echo 0)" -ge 4 ]] && break; sleep 1; done
 [[ "$(cat "${STATE%.json}.starts")" -eq 4 ]]
 launchctl bootout "$AGENT_DOMAIN" "$PLIST"
