@@ -162,9 +162,21 @@ PY
   >"$WORK/logs/easytier-a.log" 2>&1 & P1_PID=$!; ET_PIDS+=("$P1_PID")
 wait_peer() {
   local rpc="$1" wanted="$2" limit="${3:-60}" i
+  local peer_output=''
   for ((i=0; i<limit; i++)); do
-    if "$ET_CLI" --output json --rpc-portal "127.0.0.1:$rpc" peer 2>/dev/null | grep -q "$wanted"; then return 0; fi
+    peer_output="$("$ET_CLI" --output json --rpc-portal "127.0.0.1:$rpc" peer 2>&1 || true)"
+    if grep -q "$wanted" <<<"$peer_output"; then
+      printf '%s\n' "$peer_output" > "$WORK/logs/peer-$rpc.json"
+      return 0
+    fi
     sleep 1
+  done
+  echo "EASYTIER_PEER_WAIT_TIMEOUT rpc=$rpc expected=$wanted" >&2
+  printf '%s\n' "$peer_output" >&2
+  for log in "$WORK/logs"/easytier-*.log; do
+    [[ -f "$log" ]] || continue
+    echo "--- $log (last 100 lines) ---" >&2
+    tail -n 100 "$log" >&2 || true
   done
   return 1
 }

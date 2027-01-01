@@ -22,6 +22,7 @@ jobs:
       - name: Build synthetic self-contained app and verify networking, agent lifecycle, rollback and limits
         run: bash r5/scripts/run-r5.sh '${{ matrix.arch }}'
       - name: Retain synthetic NOT_FOR_DISTRIBUTION package for one day
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # actions/upload-artifact v7.0.2
         with:
           name: synthetic-native-capability-${{ matrix.arch }}
