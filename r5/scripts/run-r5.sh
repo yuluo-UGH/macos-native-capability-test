@@ -164,7 +164,7 @@ for i in {1..30}; do
 done
 nc -z 127.0.0.1 "$P1_TCP" || { echo 'EASYTIER_FIRST_LISTENER_NOT_READY' >&2; exit 4; }
 "$ET_CORE" -c "$WORK/peer-b.toml" --no-tun true --disable-upnp true \
-  --rpc-portal "127.0.0.1:$P2_RPC" --port-forward "tcp://10.252.31.2:$OVERLAY_FORWARD/127.0.0.1:$BACKEND" \
+  --rpc-portal "127.0.0.1:$P2_RPC" --port-forward "tcp://127.0.0.1:$OVERLAY_FORWARD/127.0.0.1:$BACKEND" \
   >"$WORK/logs/easytier-b.log" 2>&1 & P2_PID=$!; ET_PIDS+=("$P2_PID")
 wait_peer() {
   local rpc="$1" wanted="$2" limit="${3:-60}" i
@@ -199,7 +199,7 @@ if curl --fail --silent --connect-timeout 2 --max-time 3 --cacert "$WORK/cert.pe
   echo 'EASYTIER_CRASH_INJECTION=FAIL forwarded HTTPS still answered after peer crash' >&2; exit 4
 fi
 "$ET_CORE" -c "$WORK/peer-b.toml" --no-tun true --disable-upnp true \
-  --rpc-portal "127.0.0.1:$P2_RPC" --port-forward "tcp://10.252.31.2:$OVERLAY_FORWARD/127.0.0.1:$BACKEND" \
+  --rpc-portal "127.0.0.1:$P2_RPC" --port-forward "tcp://127.0.0.1:$OVERLAY_FORWARD/127.0.0.1:$BACKEND" \
   >"$WORK/logs/easytier-b-restarted.log" 2>&1 & P2_PID=$!; ET_PIDS+=("$P2_PID")
 wait_peer "$P1_RPC" synthetic-b 60
 curl --fail --silent --show-error --connect-timeout 3 --max-time 8 --cacert "$WORK/cert.pem" --resolve "localhost:$LOCAL_FORWARD:127.0.0.1" \
